@@ -16,6 +16,8 @@ HEAT=${HEAT:-$PWD/heat}        # built by `make`; absolute path, same on every V
 P_BLOCKS=${P_BLOCKS:-6}        # processes for blocks runs (6 = 3x2 grid)
 P_STRIPS=${P_STRIPS:-3}        # processes for strips runs (1 strip per VM)
 R=${R:-0.2}                    # r = alpha*dt/h^2, must be <= 0.25
+NV=${NV:-32}                   # N for the heat-map steps 1-2. Steps grow like N^2 and each
+                               # step pays ~10-20 ms of Tailscale latency, so keep it small
 OUT=${OUT:-demo_out}           # where .bin / .png / .gif files go
 AUTO=${AUTO:-0}
 
@@ -40,24 +42,24 @@ step0() {
 }
 
 step1() {
-  title "STEP 1 - Case 1: four hot edges, blocks, P=$P_BLOCKS, N=128"
+  title "STEP 1 - Case 1: four hot edges, blocks, P=$P_BLOCKS, N=$NV"
   for T in 0.02 0.05 0.1 0.25; do
-    run $MPI -np "$P_BLOCKS" $HEAT --case 1 --N 128 --r "$R" --T "$T" \
+    run $MPI -np "$P_BLOCKS" $HEAT --case 1 --N "$NV" --r "$R" --T "$T" \
         --decomp blocks --out "$OUT/c1_T$T.bin"
   done
-  run $PLOT 128 "$OUT"/c1_T0.02.bin "$OUT"/c1_T0.05.bin "$OUT"/c1_T0.1.bin "$OUT"/c1_T0.25.bin
+  run $PLOT "$NV" "$OUT"/c1_T0.02.bin "$OUT"/c1_T0.05.bin "$OUT"/c1_T0.1.bin "$OUT"/c1_T0.25.bin
   echo
   echo "Expect centre: T=0.02 ~0.05 | T=0.05 ~0.40 | T=0.1 ~0.78 | T=0.25 ~0.99"
   echo "Theory: u_centre ~ 1 - (16/pi^2) exp(-2 pi^2 t). min >= 0, max = 1."
 }
 
 step2() {
-  title "STEP 2 - Case 2: hot top/bottom, strips, P=$P_STRIPS, N=64"
-  for T in 0.5 1.0; do
-    run $MPI -np "$P_STRIPS" $HEAT --case 2 --N 64 --r "$R" --T "$T" \
+  title "STEP 2 - Case 2: hot top/bottom, strips, P=$P_STRIPS, N=$NV"
+  for T in 0.4 0.6; do
+    run $MPI -np "$P_STRIPS" $HEAT --case 2 --N "$NV" --r "$R" --T "$T" \
         --decomp strips --out "$OUT/c2_T$T.bin"
   done
-  run $PLOT 64 "$OUT"/c2_T0.5.bin "$OUT"/c2_T1.0.bin
+  run $PLOT "$NV" "$OUT"/c2_T0.4.bin "$OUT"/c2_T0.6.bin
   echo
   echo "Expect: centre = 0.500 at both times (steady state), symmetric picture."
 }
