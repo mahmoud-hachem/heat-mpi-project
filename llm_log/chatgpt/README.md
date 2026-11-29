@@ -1,26 +1,6 @@
-# ChatGPT conversations
+# ChatGPT (Project "Projet Parallele")
 
-ChatGPT web chats are stored on OpenAI's servers, not on this machine, so they
-could not be exported automatically. Put them here before submission.
+- Share link: https://chatgpt.com/share/6b0af7b3-c5d8-83eb-a8df-2bfb095de316
 
-## How to export
-
-Either option works; the first keeps everything.
-
-1. **Full export.** In ChatGPT: *Settings → Data controls → Export data*. Open
-   the e-mailed zip, keep only the conversations about this project from
-   `conversations.json` (or the matching pages of `chat.html`), and save them
-   here as `chatgpt_<topic>.json` / `.html`.
-2. **Per chat.** Open each chat, select all, copy, and paste it into a Markdown
-   file here, e.g. `chatgpt_01_cluster_setup.md`. Keep every prompt and every
-   reply, unedited.
-
-## Before committing
-
-Search the files for passwords, SSH private keys, Tailscale auth keys
-(`tskey-…`), API tokens and personal e-mail addresses, and replace each with
-`<REDACTED>`. Note every replacement in the table below.
-
-| File | Topic | Date | Redactions |
-| --- | --- | --- | --- |
-| [`chatgpt_project_development.md`](chatgpt_project_development.md) | Project development (share link) | Nov 2026 | none |
+Used to explain the project and work step by step.
+The full conversation, with every prompt and response, is at the link above.
