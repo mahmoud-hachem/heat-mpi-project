@@ -11,6 +11,7 @@ did, and the rules they had to follow. The complete conversations are in
 | ChatGPT | Web chat | Explaining concepts, planning, cluster and Tailscale troubleshooting, early drafts |
 | OpenAI Codex | Codex Desktop, in this repository (24–28 Nov 2026) | Checking each part against the requirements, code fixes and finalising Parts 1–3, demo guides, drafting the Word report sections for Parts 0–4, guiding the 28 Nov hotspot benchmark runs |
 | Claude Code | Claude desktop app, Code tab, in this repository (28 Nov 2026) | Part 4 hotspot campaigns and analysis, Part 0 hardware survey, report fixes, summary, slides, `llm_log/`, this file |
+| Claude (claude.ai Project "Projet Parallele") | Claude app chat with a cloud workspace (29 Nov 2026) | Explaining the project for the presentation, checking every part against the specification, single `heat` executable and top-level Makefile, stability message, `tests/check_all.sh`, `part4/benchmarks/finish_repeats.sh`, report and slide fixes, final packaging |
 
 The team ran every command on the VMs. The assistants could not reach the VMs
 directly: the team pasted the terminal output into the chat, and every

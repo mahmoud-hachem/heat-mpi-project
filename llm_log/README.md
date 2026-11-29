@@ -8,6 +8,7 @@ including agentic tool calls and subagents. Three assistants were used; see
 | --- | --- | --- | --- |
 | [`claude_code/`](claude_code/) | Claude Code (Claude desktop app, Code tab) | 1 session | 28 Nov 2026 |
 | [`codex/`](codex/) | OpenAI Codex Desktop | 1 main thread + 5 guardian subagents | 24–28 Nov 2026 |
+| [`claude_ai/`](claude_ai/) | Claude app chat in the claude.ai Project "Projet Parallele" (cloud workspace, tool calls included) | 1 conversation | 29 Nov 2026 |
 | [`chatgpt/`](chatgpt/) | ChatGPT (web) | exported by hand, see its README | — |
 
 ## Files
