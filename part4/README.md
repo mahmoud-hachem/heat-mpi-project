@@ -45,6 +45,7 @@ the Part 0 values (heat-2 ↔ heat-1 3.51 ms, 1.75 MB/s; heat-1 ↔ heat-3 4.14 
 
 Median time for 10 steps in seconds, speed-up S = T1/TP, communication share in
 brackets. Full table: `results/consolidated/strong_scaling.csv`.
+Plots: `plots/weak_scaling_time.png` (time per step, from `analysis/plot_weak_time.py`) and `plots/weak_scaling_efficiency.png`.
 
 | N | Method | P = 1 | P = 2 | P = 3 | P = 4 | P = 5 | P = 6 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
