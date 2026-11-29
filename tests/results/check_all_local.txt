@@ -1,0 +1,2 @@
+# ./tests/check_all.sh  (2026-11-29T11:57Z, local, Open MPI 4.1.6, oversubscribed)
+bit-identical to serial: 180 passed, 0 failed

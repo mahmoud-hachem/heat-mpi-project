@@ -80,6 +80,15 @@ int main(int argc, char* argv[]) {
         }
     }
 
+    // Stability limit (Task 6.3): refuse unstable runs and say why
+    if (std::isfinite(r) && r > 0.25) {
+        std::cerr << "Refusing to run: r = " << r
+                  << " is unstable. The explicit 5-point scheme needs "
+                  << "r = alpha*dt/h^2 <= 1/4 (von Neumann analysis; the "
+                  << "checkerboard mode would grow). Use --r 0.25 or smaller.\n";
+        return 1;
+    }
+
     // Validate parameters
     if (N < 2 || steps < 0 ||
         r <= 0.0 || r > 0.25 ||
