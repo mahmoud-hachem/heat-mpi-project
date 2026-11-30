@@ -16,8 +16,10 @@ HEAT=${HEAT:-$PWD/heat}        # built by `make`; absolute path, same on every V
 P_BLOCKS=${P_BLOCKS:-6}        # processes for blocks runs (6 = 3x2 grid)
 P_STRIPS=${P_STRIPS:-3}        # processes for strips runs (1 strip per VM)
 R=${R:-0.2}                    # r = alpha*dt/h^2, must be <= 0.25
-NV=${NV:-32}                   # N for the heat-map steps 1-2. Steps grow like N^2 and each
-                               # step pays ~10-20 ms of Tailscale latency, so keep it small
+NV=${NV:-16}                   # N for the heat-map steps 1-2 (16 on hotspot, 32 on fast Wi-Fi). Steps grow like N^2 and each
+                               # step pays 30-120 ms of latency on the hotspot, so keep it small
+S3=${S3:-100}                  # steps for the correctness check (step 3)
+S5=${S5:-50}                   # steps for the timing runs (step 5)
 OUT=${OUT:-demo_out}           # where .bin / .png / .gif files go
 AUTO=${AUTO:-0}
 
@@ -66,7 +68,7 @@ step2() {
 
 step3() {
   title "STEP 3 - Correctness: serial = strips = blocks, bit for bit"
-  A="--case 2 --N 128 --r $R --steps 500"
+  A="--case 2 --N 128 --r $R --steps $S3"
   run $HEAT $A --decomp serial --out "$OUT/ser.bin"
   run $MPI -np 4 $HEAT $A --decomp strips --out "$OUT/str.bin"
   run $MPI -np "$P_BLOCKS" $HEAT $A --decomp blocks --out "$OUT/blk.bin"
@@ -89,16 +91,16 @@ step4() {
 }
 
 step5() {
-  title "STEP 5 - Timings: N=128 vs N=1024, 200 steps"
+  title "STEP 5 - Timings: N=128 vs N=1024, $S5 steps"
   for N in 128 1024; do
-    run $HEAT --case 1 --N "$N" --r "$R" --steps 200 --decomp serial
-    run $MPI -np "$P_BLOCKS" $HEAT --case 1 --N "$N" --r "$R" --steps 200 --decomp strips
-    run $MPI -np "$P_BLOCKS" $HEAT --case 1 --N "$N" --r "$R" --steps 200 --decomp blocks
+    run $HEAT --case 1 --N "$N" --r "$R" --steps "$S5" --decomp serial
+    run $MPI -np "$P_BLOCKS" $HEAT --case 1 --N "$N" --r "$R" --steps "$S5" --decomp strips
+    run $MPI -np "$P_BLOCKS" $HEAT --case 1 --N "$N" --r "$R" --steps "$S5" --decomp blocks
   done
   echo
   echo "Read: comm share = t_comm / t_total. Expect it large at N=128, smaller at N=1024."
   echo "Live change template:"
-  echo "  $MPI -np <P> $HEAT --case 1 --N <N> --r $R --steps 200 --decomp <strips|blocks>"
+  echo "  $MPI -np <P> $HEAT --case 1 --N <N> --r $R --steps $S5 --decomp <strips|blocks>"
 }
 
 if [ $# -ge 1 ]; then
