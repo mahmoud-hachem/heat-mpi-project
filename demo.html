@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Heat MPI Results</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a sports-federation-style results report: clear, measured, data first.
+   IDEA: a lab bench readout: pick N and P, read the measured run off the instrument.
+   PICTURE: the plate itself, split into the ranks that compute it, network edges in orange.
+   COLOUR and TYPE: sky field, ink, orange only for communication; Outfit + Inter.
+   LAYOUT: sky band with finding + figures, then controls, readout + plate, then two charts. */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e8eef6);--ink2:light-dark(#4a5b70,#9fb0c4);
+--sky:light-dark(#4fb3e8,#123a5c);--skyink:light-dark(#0b1d33,#e8f4fc);--line:light-dark(#dbe3ec,#22344a);
+--panel:light-dark(#f4f8fb,#102236);--comm:light-dark(#ff7a1a,#ff8a33);--comp:light-dark(#10223a,#c9d6e4);
+--s1:light-dark(#257de0,#338ced);--s2:light-dark(#f47230,#e76624);
+--c1:light-dark(#00b894,#00a888);--c2:light-dark(#6a4ce2,#9887ef);--c3:light-dark(#ec4647,#eb6263)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:Outfit,Inter,sans-serif;font-weight:600}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.top{background:var(--sky);color:var(--skyink)}
+h1{font-size:clamp(28px,4vw,46px);line-height:1.05;margin:0 0 10px;text-wrap:balance;max-width:22ch}
+.lead{max-width:62ch;margin:0 0 22px}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.figs div{border-top:2px solid currentColor;padding-top:8px}
+.figs b{display:block;font:600 clamp(22px,2.6vw,30px)/1.1 Outfit,sans-serif;white-space:nowrap}
+.figs span{font-size:14px}
+.ctl{display:flex;flex-wrap:wrap;gap:14px 26px;align-items:end;margin-bottom:22px}
+.ctl label{display:block;font-size:13px;color:var(--ink2);margin-bottom:4px}
+.seg{display:flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{font:500 16px Inter,sans-serif;min-width:44px;min-height:44px;padding:0 14px;border:0;border-right:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.seg button:focus-visible{outline:3px solid var(--s1);outline-offset:-3px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.read{background:var(--panel);border-radius:14px;padding:22px;align-self:start}
+.big{font-size:clamp(38px,6vw,60px);line-height:1}
+.unit{font-size:15px;color:var(--ink2)}
+.split{display:flex;height:22px;border-radius:6px;overflow:hidden;gap:2px;margin:16px 0 6px;background:var(--bg)}
+.split i{display:block;height:100%}
+.leg{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;color:var(--ink2)}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:baseline}
+dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:18px 0 0;font-size:15px}
+dt{color:var(--ink2)}dd{margin:0;font-weight:500}
+.note{font-size:14px;color:var(--ink2);margin:10px 0 0}
+.plate{position:relative;aspect-ratio:1;max-width:520px;width:100%;justify-self:center}
+.plate canvas,.plate svg{position:absolute;inset:0;width:100%;height:100%}
+h2{font-size:clamp(22px,2.4vw,28px);line-height:1.15;margin:0 0 6px;text-wrap:balance}
+.fig{position:relative;min-height:340px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:6px 9px;border-radius:6px;white-space:nowrap;opacity:0;transform:translate(-50%,-115%)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.sel td{background:var(--panel);font-weight:600}
+.scroll{overflow-x:auto}
+details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:500}
+footer{font-size:14px;color:var(--ink2);border-top:1px solid var(--line)}
+@media(max-width:600px){table{font-size:13px}}
+@media(prefers-reduced-motion:no-preference){.split i{transition:width .35s}}
+</style>
+</head>
+<body>
+<header class="band top"><div class="wrap">
+<h1>Over Tailscale, spreading the plate across laptops only pays off near N = 8192</h1>
+<p class="lead">Measured results of our MPI heat solver on three VMs (heat-1, heat-2, heat-3). Pick a grid size N and a number of processes P to read the run we measured, and see why the network decides the answer.</p>
+<div class="figs">
+<div><b>3.5–6.8 ms</b><span>latency between VMs (t_s)</span></div>
+<div><b>7–17 µs</b><span>latency inside one VM</span></div>
+<div><b>≈ 8192</b><span>grid size where distributing starts to win</span></div>
+<div><b>108 / 108</b><span>parallel runs identical to serial, bit for bit</span></div>
+</div>
+</div></header>
+
+<main>
+<section class="band"><div class="wrap">
+<div class="ctl">
+<div><label id="lN">Grid size N</label><div class="seg" role="group" aria-labelledby="lN" id="cN"></div></div>
+<div><label id="lP">Processes P</label><div class="seg" role="group" aria-labelledby="lP" id="cP"></div></div>
+<div><label id="lM">Decomposition</label><div class="seg" role="group" aria-labelledby="lM" id="cM"></div></div>
+<div><label id="lL">Placement</label><div class="seg" role="group" aria-labelledby="lL" id="cL"></div></div>
+</div>
+<div class="grid">
+<div class="read" aria-live="polite">
+<div class="unit" id="rTitle"></div>
+<div><span class="big" id="rT"></span> <span class="unit">s for 10 time steps</span></div>
+<div class="split" id="rSplit"></div>
+<div class="leg"><span><i class="sw" style="background:var(--comp)"></i>compute</span><span><i class="sw" style="background:var(--comm)"></i>communication (halo exchange)</span></div>
+<dl id="rDl"></dl>
+<p class="note" id="rNote"></p>
+</div>
+<div>
+<div class="plate"><canvas id="heat" width="64" height="64" aria-hidden="true"></canvas><svg id="parts" role="img" aria-label="The plate split among ranks"></svg></div>
+<p class="note">Case 1 at T = 0.05, computed in your browser with the same scheme (64×64 preview). Lines show which rank owns which part: <b style="color:var(--comm)">orange</b> edges cross between VMs (network messages), dashed dark edges stay inside one VM.</p>
+</div>
+</div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap grid">
+<div>
+<h2 id="c1t">Time vs processes</h2>
+<p class="note" style="margin:0 0 8px">Measured (solid) and our model (dashed), 10 steps, log scale. The selected P is highlighted.</p>
+<div class="fig" id="f1"><svg id="s1"></svg><div class="tip" id="t1"></div></div>
+</div>
+<div>
+<h2 id="c2t">Where distribution starts to pay</h2>
+<p class="note" style="margin:0 0 8px">Model prediction for 10 steps vs N, log–log, for the selected decomposition.</p>
+<div class="fig" id="f2"><svg id="s2"></svg><div class="tip" id="t2"></div></div>
+</div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+<details><summary>All measured runs for this N (table)</summary>
+<div class="scroll"><table id="tbl"><thead><tr><th>Method</th><th class="n">P</th><th>Placement</th><th>VMs</th><th>Network</th><th class="n">Runs</th><th class="n">Time (s)</th><th class="n">Comm %</th><th class="n">Model (s)</th></tr></thead><tbody></tbody></table></div>
+</details>
+</div></section>
+</main>
+<footer class="band"><div class="wrap">Data: <code>part4/results/consolidated/</code> (summary, strong_scaling, model_crossover, model_vs_measured). Case 2, r = 0.24, 10 time steps, median of up to 3 runs, time = slowest rank. P ≤ 2 ran on heat-2 alone; P ≥ 3 crosses VMs. Networks are never pooled.</div></footer>
+
+<script>
+{
+const D={"S":[{"m":"blocks","N":512,"P":1,"map":"slot","pl":"heat-2x1","net":"home-wifi-nov","n":3,"t":0.005633556,"tc":0.005628102,"tm":3.635e-06,"sh":0.0645240767998046,"pr":0.005500851999999999},{"m":"blocks","N":512,"P":2,"map":"node","pl":"heat-2x1+heat-1x1","net":"hotspot-28nov","n":1,"t":0.143965324,"tc":0.005094089,"tm":0.14020725,"sh":97.38959778953438,"pr":0.11981032936815722},{"m":"blocks","N":512,"P":2,"map":"slot","pl":"heat-2x2","net":"home-wifi-nov","n":3,"t":0.005770072,"tc":0.005127798,"tm":0.000974461,"sh":21.915275595579875,"pr":0.0029509327476303845},{"m":"blocks","N":512,"P":3,"map":"node","pl":"heat-2x1+heat-1x1+heat-3x1","net":"hotspot-28nov","n":1,"t":0.220388377,"tc":0.003598914,"tm":0.216786369,"sh":98.3656089086767,"pr":0.13957455936180005},{"m":"blocks","N":512,"P":3,"map":"slot","pl":"heat-2x2+heat-1x1","net":"home-wifi-nov","n":3,"t":0.263336005,"tc":0.006010026,"tm":0.256641371,"sh":97.74825130165794,"pr":0.11888454997089694},{"m":"blocks","N":512,"P":3,"map":"slot","pl":"heat-2x2+heat-1x1","net":"hotspot-28nov","n":3,"t":0.183950592,"tc":0.009957122,"tm":0.173385039,"sh":95.62758767249026,"pr":0.11888454997089694},{"m":"blocks","N":512,"P":4,"map":"node","pl":"heat-2x2+heat-1x1+heat-3x1","net":"hotspot-28nov","n":1,"t":0.400329233,"tc":0.012546311,"tm":0.395380174,"sh":98.7637527834496,"pr":0.2876268484473205},{"m":"blocks","N":512,"P":4,"map":"slot","pl":"heat-2x2+heat-1x2","net":"home-wifi-nov","n":3,"t":1.11768007,"tc":0.003895343,"tm":1.114324418,"sh":99.69976632042835,"pr":0.09524978736090499},{"m":"blocks","N":512,"P":4,"map":"slot","pl":"heat-2x2+heat-1x2","net":"hotspot-28nov","n":3,"t":0.248955652,"tc":0.005135493,"tm":0.243814954,"sh":98.16307842547396,"pr":0.09524978736090499},{"m":"blocks","N":512,"P":4,"map":"slot","pl":"heat-2x2+heat-3x2","net":"cafe-relay-28nov","n":2,"t":3.0826537765,"tc":0.009427052,"tm":3.07561925,"sh":99.68379688955105,"pr":null},{"m":"blocks","N":512,"P":4,"map":"slot","pl":"heat-2x2+heat-3x2","net":"home-wifi-nov","n":3,"t":2.039520941,"tc":0.008633452,"tm":2.03199039,"sh":99.63076863548613,"pr":0.125833872739101},{"m":"blocks","N":512,"P":4,"map":"slot","pl":"heat-2x2+heat-3x2","net":"hotspot-28nov","n":3,"t":0.177247269,"tc":0.004316397,"tm":0.172926117,"sh":98.30533861087677,"pr":0.14511381656648142},{"m":"blocks","N":512,"P":5,"map":"node","pl":"heat-2x2+heat-1x2+heat-3x1","net":"hotspot-28nov","n":1,"t":0.370820856,"tc":0.008707776,"tm":0.365446921,"sh":98.55080022791383,"pr":0.15166514001090214},{"m":"blocks","N":512,"P":5,"map":"slot","pl":"heat-2x2+heat-1x2+heat-3x1","net":"home-wifi-nov","n":3,"t":0.615465294,"tc":0.003901519,"tm":0.61235327,"sh":99.4943623904811,"pr":0.1390473900936983},{"m":"blocks","N":512,"P":5,"map":"slot","pl":"heat-2x2+heat-1x2+heat-3x1","net":"hotspot-28nov","n":3,"t":0.334663139,"tc":0.00327314,"tm":0.333531822,"sh":99.6619535084203,"pr":0.1390473900936983},{"m":"blocks","N":512,"P":6,"map":"node","pl":"heat-2x2+heat-1x2+heat-3x2","net":"hotspot-28nov","n":1,"t":0.455847122,"tc":0.012638443,"tm":0.443201142,"sh":97.22582870666889,"pr":0.2856142991675801},{"m":"blocks","N":512,"P":6,"map":"slot","pl":"heat-2x2+heat-1x2+heat-3x2","net":"hotspot-28nov","n":3,"t":0.358998456,"tc":0.003415053,"tm":0.356140449,"sh":99.33370730637323,"pr":0.11158921059992077},{"m":"blocks","N":724,"P":2,"map":"slot","pl":"heat-2x2","net":"home-wifi-nov","n":3,"t":0.008710041,"tc":0.007891398,"tm":0.00132517,"sh":15.0519800298911,"pr":0.005716900348368336},{"m":"blocks","N":886,"P":3,"map":"slot","pl":"heat-2x2+heat-1x1","net":"hotspot-28nov","n":3,"t":0.231565687,"tc":0.013284521,"tm":0.218274718,"sh":95.7372046279824,"pr":0.1586669557996406},{"m":"blocks","N":1023,"P":4,"map":"slot","pl":"heat-2x2+heat-1x2","net":"hotspot-28nov","n":3,"t":0.278890478,"tc":0.013519372,"tm":0.266562702,"sh":95.57970709921476,"pr":0.12458646220159325},{"m":"blocks","N":1144,"P":5,"map":"slot","pl":"heat-2x2+heat-1x2+heat-3x1","net":"hotspot-28nov","n":3,"t":0.410735237,"tc":0.014744523,"tm":0.401947131,"sh":98.19915971519231,"pr":0.21084490730052036},{"m":"blocks","N":1253,"P":6,"map":"slot","pl":"heat-2x2+heat-1x2+heat-3x2","net":"hotspot-28nov","n":3,"t":0.490247027,"tc":0.01535785,"tm":0.476868835,"sh":97.27113245706639,"pr":0.15510663028121052},{"m":"blocks","N":2048,"P":1,"map":"slot","pl":"heat-2x1","net":"home-wifi-nov","n":3,"t":0.08770401,"tc":0.087678208,"tm":9.41800000001e-06,"sh":0.011026844254055824,"pr":0.11506564},{"m":"blocks","N":2048,"P":2,"map":"node","pl":"heat-2x1+heat-1x1","net":"hotspot-28nov","n":1,"t":0.291096429,"tc":0.055157638,"tm":0.237657872,"sh":81.64231791383466,"pr":0.31538906811910383},{"m":"blocks","N":2048,"P":2,"map":"slot","pl":"heat-2x2","net":"home-wifi-nov","n":3,"t":0.072030293,"tc":0.069691407,"tm":0.002557228,"sh":3.5502118532268083,"pr":0.057815308897541454},{"m":"blocks","N":2048,"P":3,"map":"node","pl":"heat-2x1+heat-1x1+heat-3x1","net":"hotspot-28nov","n":1,"t":0.434299421,"tc":0.044469113,"tm":0.393920294,"sh":90.70246814812124,"pr":0.3331159957745947},{"m":"blocks","N":2048,"P":3,"map":"slot","pl":"heat-2x2+heat-1x1","net":"home-wifi-nov","n":3,"t":0.771178646,"tc":0.052041207,"tm":0.735341874,"sh":95.35298699129176,"pr":0.2961646182510042},{"m":"blocks","N":2048,"P":3,"map":"slot","pl":"heat-2x2+heat-1x1","net":"hotspot-28nov","n":3,"t":0.331912668,"tc":0.039098487,"tm":0.289784802,"sh":88.02023221774101,"pr":0.2961646182510042},{"m":"blocks","N":2048,"P":4,"map":"node","pl":"heat-2x2+heat-1x1+heat-3x1","net":"hotspot-28nov","n":1,"t":0.508059588,"tc":0.049425623,"tm":0.491380813,"sh":96.71716164915681,"pr":0.3575533212995721},{"m":"blocks","N":2048,"P":4,"map":"slot","pl":"heat-2x2+heat-1x2","net":"hotspot-28nov","n":3,"t":0.42142143,"tc":0.042722797,"tm":0.378690353,"sh":89.86025058099206,"pr":0.1930801494099093},{"m":"blocks","N":2048,"P":4,"map":"slot","pl":"heat-2x2+heat-3x2","net":"cafe-relay-28nov","n":2,"t":4.882880521,"tc":0.087497576,"tm":4.83568744,"sh":98.94358811440722,"pr":null},{"m":"blocks","N":2048,"P":4,"map":"slot","pl":"heat-2x2+heat-3x2","net":"home-wifi-nov","n":3,"t":4.419376849,"tc":0.098640291,"tm":4.352078116,"sh":98.47718953826652,"pr":0.18187050092269338},{"m":"blocks","N":2048,"P":4,"map":"slot","pl":"heat-2x2+heat-3x2","net":"hotspot-28nov","n":3,"t":0.234575913,"tc":0.044093165,"tm":0.204662044,"sh":87.24768088188151,"pr":0.19369752623221498},{"m":"blocks","N":2048,"P":5,"map":"node","pl":"heat-2x2+heat-1x2+heat-3x1","net":"hotspot-28nov","n":1,"t":0.707999958,"tc":0.035147447,"tm":0.674856457,"sh":95.31871427031919,"pr":0.321874264077477},{"m":"blocks","N":2048,"P":5,"map":"slot","pl":"heat-2x2+heat-1x2+heat-3x1","net":"hotspot-28nov","n":3,"t":0.621816825,"tc":0.039020231,"tm":0.595921232,"sh":95.83549496268455,"pr":0.32183293418153175},{"m":"blocks","N":2048,"P":6,"map":"slot","pl":"heat-2x2+heat-1x2+heat-3x2","net":"hotspot-28nov","n":3,"t":0.657173737,"tc":0.033339841,"tm":0.621738336,"sh":95.30452571316239,"pr":0.2083913381511424},{"m":"blocks","N":8192,"P":1,"map":"slot","pl":"heat-2x1","net":"home-wifi-nov","n":3,"t":1.761028445,"tc":1.761011113,"tm":1.00909999999e-05,"sh":0.0006641226550315458,"pr":2.022988059},{"m":"blocks","N":8192,"P":2,"map":"slot","pl":"heat-2x2","net":"home-wifi-nov","n":3,"t":1.304911457,"tc":1.302688051,"tm":0.040045251,"sh":3.0688098250025555,"pr":1.0121089356128599},{"m":"blocks","N":8192,"P":3,"map":"slot","pl":"heat-2x2+heat-1x1","net":"hotspot-28nov","n":3,"t":1.429466521,"tc":0.900068444,"tm":0.91657739,"sh":64.4229239453071,"pr":1.4951696546276505},{"m":"blocks","N":8192,"P":4,"map":"slot","pl":"heat-2x2+heat-1x2","net":"hotspot-28nov","n":3,"t":1.482841268,"tc":0.634308211,"tm":0.945925134,"sh":63.79139523651293,"pr":0.9518218972502078},{"m":"blocks","N":8192,"P":4,"map":"slot","pl":"heat-2x2+heat-3x2","net":"cafe-relay-28nov","n":1,"t":14.346977629,"tc":1.031794212,"tm":13.372527269,"sh":93.20797463271768,"pr":null},{"m":"blocks","N":8192,"P":4,"map":"slot","pl":"heat-2x2+heat-3x2","net":"hotspot-28nov","n":3,"t":1.110882834,"tc":0.624316939,"tm":0.797952178,"sh":71.83045354358224,"pr":0.7554526645394306},{"m":"blocks","N":8192,"P":5,"map":"slot","pl":"heat-2x2+heat-1x2+heat-3x1","net":"hotspot-28nov","n":3,"t":2.098744324,"tc":0.558727404,"tm":1.833675966,"sh":86.00788509268763,"pr":1.2254708436853967},{"m":"blocks","N":8192,"P":6,"map":"slot","pl":"heat-2x2+heat-1x2+heat-3x2","net":"hotspot-28nov","n":1,"t":1.703671684,"tc":0.481516766,"tm":1.338413613,"sh":78.56053637386157,"pr":0.7831869000018189},{"m":"strips","N":512,"P":1,"map":"slot","pl":"heat-2x1","net":"home-wifi-nov","n":3,"t":0.006149141,"tc":0.00614535,"tm":2.464e-06,"sh":0.04067763999386713,"pr":0.005500851999999999},{"m":"strips","N":512,"P":2,"map":"node","pl":"heat-2x1+heat-1x1","net":"hotspot-28nov","n":1,"t":0.151111316,"tc":0.004630055,"tm":0.146476536,"sh":96.93287033513757,"pr":0.11999362835418384},{"m":"strips","N":512,"P":2,"map":"slot","pl":"heat-2x2","net":"home-wifi-nov","n":3,"t":0.00453295,"tc":0.003927042,"tm":0.000846898,"sh":14.663879866616561,"pr":0.002951009907353571},{"m":"strips","N":512,"P":3,"map":"node","pl":"heat-2x1+heat-1x1+heat-3x1","net":"hotspot-28nov","n":1,"t":0.232466746,"tc":0.009461409,"tm":0.230362297,"sh":99.09473116640949,"pr":0.13979158067761824},{"m":"strips","N":512,"P":3,"map":"slot","pl":"heat-2x2+heat-1x1","net":"home-wifi-nov","n":3,"t":0.166081837,"tc":0.004091156,"tm":0.163905837,"sh":98.6898025459581,"pr":0.11906784895692356},{"m":"strips","N":512,"P":3,"map":"slot","pl":"heat-2x2+heat-1x1","net":"hotspot-28nov","n":3,"t":0.199994511,"tc":0.0138893,"tm":0.191040714,"sh":95.52297862814844,"pr":0.11906784895692356},{"m":"strips","N":512,"P":4,"map":"node","pl":"heat-2x2+heat-1x1+heat-3x1","net":"hotspot-28nov","n":1,"t":0.274152548,"tc":0.007839825,"tm":0.266305478,"sh":97.13769940960023,"pr":0.15198931442415556},{"m":"strips","N":512,"P":4,"map":"slot","pl":"heat-2x2+heat-1x2","net":"home-wifi-nov","n":4,"t":2.938271123,"tc":0.003675663,"tm":2.9357703455,"sh":99.91460601614511,"pr":0.11861572413500575},{"m":"strips","N":512,"P":4,"map":"slot","pl":"heat-2x2+heat-1x2","net":"hotspot-28nov","n":3,"t":0.27509422,"tc":0.005427481,"tm":0.269633165,"sh":98.01484196941688,"pr":0.11861572413500575},{"m":"strips","N":512,"P":4,"map":"slot","pl":"heat-2x2+heat-3x2","net":"cafe-relay-28nov","n":2,"t":0.708524493,"tc":0.005829331,"tm":0.703498067,"sh":99.19899228681209,"pr":null},{"m":"strips","N":512,"P":4,"map":"slot","pl":"heat-2x2+heat-3x2","net":"home-wifi-nov","n":3,"t":3.382013282,"tc":0.007011994,"tm":3.374418833,"sh":99.77544591440785,"pr":0.13521414596709383},{"m":"strips","N":512,"P":4,"map":"slot","pl":"heat-2x2+heat-3x2","net":"hotspot-28nov","n":3,"t":0.191440839,"tc":0.005902658,"tm":0.186100004,"sh":96.67270707576156,"pr":0.1520000793008679},{"m":"strips","N":512,"P":5,"map":"node","pl":"heat-2x2+heat-1x2+heat-3x1","net":"hotspot-28nov","n":1,"t":0.385030534,"tc":0.005901253,"tm":0.379123935,"sh":98.465940106454,"pr":0.15172019250634733},{"m":"strips","N":512,"P":5,"map":"slot","pl":"heat-2x2+heat-1x2+heat-3x1","net":"home-wifi-nov","n":3,"t":0.775917878,"tc":0.002903864,"tm":0.774089362,"sh":99.76434155574387,"pr":0.13926441140951648},{"m":"strips","N":512,"P":5,"map":"slot","pl":"heat-2x2+heat-1x2+heat-3x1","net":"hotspot-28nov","n":3,"t":0.296628169,"tc":0.004062217,"tm":0.291773649,"sh":99.03979835294618,"pr":0.13926441140951648},{"m":"strips","N":512,"P":6,"map":"node","pl":"heat-2x2+heat-1x2+heat-3x2","net":"hotspot-28nov","n":1,"t":0.432530666,"tc":0.010765395,"tm":0.427954362,"sh":98.9419700475064,"pr":0.15153718960223775},{"m":"strips","N":512,"P":6,"map":"slot","pl":"heat-2x2+heat-1x2+heat-3x2","net":"home-wifi-nov","n":1,"t":0.993814839,"tc":0.002457838,"tm":0.992607926,"sh":99.87855755894988,"pr":0.13913261909249103},{"m":"strips","N":512,"P":6,"map":"slot","pl":"heat-2x2+heat-1x2+heat-3x2","net":"hotspot-28nov","n":3,"t":0.307782142,"tc":0.003909122,"tm":0.304674558,"sh":99.68727647983874,"pr":0.13913261909249103},{"m":"strips","N":724,"P":2,"map":"slot","pl":"heat-2x2","net":"home-wifi-nov","n":3,"t":0.00777728,"tc":0.007430163,"tm":0.000711075,"sh":9.142978007735353,"pr":0.0057169775080915235},{"m":"strips","N":886,"P":3,"map":"slot","pl":"heat-2x2+heat-1x1","net":"hotspot-28nov","n":3,"t":0.227879187,"tc":0.013050768,"tm":0.214820365,"sh":94.26940995712785,"pr":0.15885025478566722},{"m":"strips","N":886,"P":3,"map":"slot","pl":"heat-2x2+heat-3x1","net":"home-wifi-nov","n":3,"t":5.709210419,"tc":0.028801477,"tm":5.687518738,"sh":99.62005812699054,"pr":0.15509599892808856},{"m":"strips","N":1023,"P":4,"map":"slot","pl":"heat-2x2+heat-1x2","net":"hotspot-28nov","n":3,"t":0.402589744,"tc":0.016748391,"tm":0.390815907,"sh":97.07547517653603,"pr":0.17142188557128274},{"m":"strips","N":1144,"P":5,"map":"slot","pl":"heat-2x2+heat-1x2+heat-3x1","net":"hotspot-28nov","n":3,"t":0.413988181,"tc":0.012267038,"tm":0.399644174,"sh":97.5805077416984,"pr":0.21106192861633855},{"m":"strips","N":1253,"P":6,"map":"slot","pl":"heat-2x2+heat-1x2+heat-3x2","net":"hotspot-28nov","n":3,"t":0.447741387,"tc":0.013760973,"tm":0.436062788,"sh":98.14989443451411,"pr":0.2229059605513359},{"m":"strips","N":2048,"P":1,"map":"slot","pl":"heat-2x1","net":"home-wifi-nov","n":3,"t":0.100653896,"tc":0.100642694,"tm":6.88899999999e-06,"sh":0.006844245750795379,"pr":0.11506564},{"m":"strips","N":2048,"P":2,"map":"node","pl":"heat-2x1+heat-1x1","net":"hotspot-28nov","n":1,"t":0.322991323,"tc":0.057484541,"tm":0.266288001,"sh":82.44432033859931,"pr":0.3155723671051305},{"m":"strips","N":2048,"P":2,"map":"slot","pl":"heat-2x2","net":"home-wifi-nov","n":3,"t":0.067718878,"tc":0.06657274,"tm":0.002574586,"sh":3.8018733860298157,"pr":0.05781538605726464},{"m":"strips","N":2048,"P":3,"map":"node","pl":"heat-2x1+heat-1x1+heat-3x1","net":"hotspot-28nov","n":1,"t":0.454897157,"tc":0.044944455,"tm":0.424724753,"sh":93.36720321600076,"pr":0.33333301709041296},{"m":"strips","N":2048,"P":3,"map":"slot","pl":"heat-2x2+heat-1x1","net":"home-wifi-nov","n":3,"t":3.142626698,"tc":0.04429888,"tm":3.098321846,"sh":98.5901967921231,"pr":0.2963479172370308},{"m":"strips","N":2048,"P":3,"map":"slot","pl":"heat-2x2+heat-1x1","net":"hotspot-28nov","n":3,"t":0.34299211,"tc":0.043288213,"tm":0.302800151,"sh":88.28195814766701,"pr":0.2963479172370308},{"m":"strips","N":2048,"P":4,"map":"node","pl":"heat-2x2+heat-1x1+heat-3x1","net":"hotspot-28nov","n":1,"t":0.509541663,"tc":0.05776352,"tm":0.458426262,"sh":89.96835691530094,"pr":0.32630693477971434},{"m":"strips","N":2048,"P":4,"map":"slot","pl":"heat-2x2+heat-1x2","net":"hotspot-28nov","n":3,"t":0.441953491,"tc":0.036044054,"tm":0.403091859,"sh":93.52298962563367,"pr":0.28679190414470057},{"m":"strips","N":2048,"P":4,"map":"slot","pl":"heat-2x2+heat-3x2","net":"cafe-relay-28nov","n":2,"t":7.6524960715,"tc":0.0759997755,"tm":7.577084221,"sh":99.01487182942151,"pr":null},{"m":"strips","N":2048,"P":4,"map":"slot","pl":"heat-2x2+heat-3x2","net":"home-wifi-nov","n":3,"t":6.964281072,"tc":0.108488414,"tm":6.917084673,"sh":99.1063035131307,"pr":0.2198028582459648},{"m":"strips","N":2048,"P":4,"map":"slot","pl":"heat-2x2+heat-3x2","net":"hotspot-28nov","n":3,"t":0.265633995,"tc":0.039518354,"tm":0.225967436,"sh":87.24002540710198,"pr":0.2216829545440213},{"m":"strips","N":2048,"P":5,"map":"node","pl":"heat-2x2+heat-1x2+heat-3x1","net":"hotspot-28nov","n":1,"t":0.743892662,"tc":0.041569178,"tm":0.706074794,"sh":94.91621978118125,"pr":0.32209128539329523},{"m":"strips","N":2048,"P":5,"map":"slot","pl":"heat-2x2+heat-1x2+heat-3x1","net":"hotspot-28nov","n":3,"t":0.566005117,"tc":0.031878797,"tm":0.534944499,"sh":94.90586631099848,"pr":0.32204995549734994},{"m":"strips","N":2048,"P":6,"map":"slot","pl":"heat-2x2+heat-1x2+heat-3x2","net":"hotspot-28nov","n":3,"t":0.541370293,"tc":0.030223313,"tm":0.516258405,"sh":95.89992729198671,"pr":0.3192395225730705},{"m":"strips","N":8192,"P":1,"map":"slot","pl":"heat-2x1","net":"home-wifi-nov","n":3,"t":2.537271233,"tc":2.537254925,"tm":9.03399999976e-06,"sh":0.00035605180409027247,"pr":2.022988059},{"m":"strips","N":8192,"P":2,"map":"slot","pl":"heat-2x2","net":"home-wifi-nov","n":3,"t":1.417479601,"tc":1.390090634,"tm":0.098229004,"sh":4.256983811687899,"pr":1.0121090127725831},{"m":"strips","N":8192,"P":3,"map":"slot","pl":"heat-2x2+heat-1x1","net":"hotspot-28nov","n":3,"t":1.673995399,"tc":0.885782889,"tm":1.17518121,"sh":70.20217682211205,"pr":1.4953529536136767},{"m":"strips","N":8192,"P":4,"map":"slot","pl":"heat-2x2+heat-1x2","net":"hotspot-28nov","n":3,"t":1.896144608,"tc":0.618480618,"tm":1.419144673,"sh":74.84369425266956,"pr":1.326914685241317},{"m":"strips","N":8192,"P":4,"map":"slot","pl":"heat-2x2+heat-3x2","net":"cafe-relay-28nov","n":1,"t":25.519910891,"tc":1.815298976,"tm":24.229011492,"sh":94.94159911249825,"pr":null},{"m":"strips","N":8192,"P":4,"map":"slot","pl":"heat-2x2+heat-3x2","net":"hotspot-28nov","n":3,"t":1.642722383,"tc":0.612702955,"tm":1.370604642,"sh":83.43495262400647,"pr":0.8678325165744718},{"m":"strips","N":8192,"P":5,"map":"slot","pl":"heat-2x2+heat-1x2+heat-3x1","net":"hotspot-28nov","n":3,"t":2.192371079,"tc":0.545038495,"tm":1.972483823,"sh":85.66969874726556,"pr":1.2256541426714231},{"m":"strips","N":8192,"P":6,"map":"slot","pl":"heat-2x2+heat-1x2+heat-3x2","net":"hotspot-28nov","n":3,"t":1.792312741,"tc":0.495532922,"tm":1.53198309,"sh":85.47521060109453,"pr":1.1582294399358597}],"SS":[{"m":"strips","N":512,"P":1,"pl":"heat-2x1","net":"home-wifi-nov","t":0.006149141,"pr":0.005500851999999999,"sp":1.0,"sh":0.04067763999386713},{"m":"strips","N":512,"P":2,"pl":"heat-2x2","net":"home-wifi-nov","t":0.00453295,"pr":0.002951009907353571,"sp":1.3565428694338124,"sh":14.663879866616561},{"m":"strips","N":512,"P":3,"pl":"heat-2x2+heat-1x1","net":"hotspot-28nov","t":0.199994511,"pr":0.11906784895692356,"sp":0.030746548839032887,"sh":95.52297862814844},{"m":"strips","N":512,"P":4,"pl":"heat-2x2+heat-1x2","net":"hotspot-28nov","t":0.27509422,"pr":0.11861572413500575,"sp":0.02235285423299697,"sh":98.01484196941688},{"m":"strips","N":512,"P":5,"pl":"heat-2x2+heat-1x2+heat-3x1","net":"hotspot-28nov","t":0.296628169,"pr":0.13926441140951648,"sp":0.020730131668648098,"sh":99.03979835294618},{"m":"strips","N":512,"P":6,"pl":"heat-2x2+heat-1x2+heat-3x2","net":"hotspot-28nov","t":0.307782142,"pr":0.13913261909249103,"sp":0.01997887518763191,"sh":99.68727647983874},{"m":"blocks","N":512,"P":1,"pl":"heat-2x1","net":"home-wifi-nov","t":0.005633556,"pr":0.005500851999999999,"sp":1.0,"sh":0.0645240767998046},{"m":"blocks","N":512,"P":2,"pl":"heat-2x2","net":"home-wifi-nov","t":0.005770072,"pr":0.0029509327476303845,"sp":0.9763406765114888,"sh":21.915275595579875},{"m":"blocks","N":512,"P":3,"pl":"heat-2x2+heat-1x1","net":"hotspot-28nov","t":0.183950592,"pr":0.11888454997089694,"sp":0.03062537575307178,"sh":95.62758767249026},{"m":"blocks","N":512,"P":4,"pl":"heat-2x2+heat-1x2","net":"hotspot-28nov","t":0.248955652,"pr":0.09524978736090499,"sp":0.02262875317247266,"sh":98.16307842547396},{"m":"blocks","N":512,"P":5,"pl":"heat-2x2+heat-1x2+heat-3x1","net":"hotspot-28nov","t":0.334663139,"pr":0.1390473900936983,"sp":0.016833512100655937,"sh":99.6619535084203},{"m":"blocks","N":512,"P":6,"pl":"heat-2x2+heat-1x2+heat-3x2","net":"hotspot-28nov","t":0.358998456,"pr":0.11158921059992077,"sp":0.015692424036497805,"sh":99.33370730637323},{"m":"strips","N":2048,"P":1,"pl":"heat-2x1","net":"home-wifi-nov","t":0.100653896,"pr":0.11506564,"sp":1.0,"sh":0.006844245750795379},{"m":"strips","N":2048,"P":2,"pl":"heat-2x2","net":"home-wifi-nov","t":0.067718878,"pr":0.05781538605726464,"sp":1.4863491388619878,"sh":3.8018733860298157},{"m":"strips","N":2048,"P":3,"pl":"heat-2x2+heat-1x1","net":"hotspot-28nov","t":0.34299211,"pr":0.2963479172370308,"sp":0.2934583422341698,"sh":88.28195814766701},{"m":"strips","N":2048,"P":4,"pl":"heat-2x2+heat-1x2","net":"hotspot-28nov","t":0.441953491,"pr":0.28679190414470057,"sp":0.2277477111273684,"sh":93.52298962563367},{"m":"strips","N":2048,"P":5,"pl":"heat-2x2+heat-1x2+heat-3x1","net":"hotspot-28nov","t":0.566005117,"pr":0.32204995549734994,"sp":0.17783213080032986,"sh":94.90586631099848},{"m":"strips","N":2048,"P":6,"pl":"heat-2x2+heat-1x2+heat-3x2","net":"hotspot-28nov","t":0.541370293,"pr":0.3192395225730705,"sp":0.18592430597221563,"sh":95.89992729198671},{"m":"blocks","N":2048,"P":1,"pl":"heat-2x1","net":"home-wifi-nov","t":0.08770401,"pr":0.11506564,"sp":1.0,"sh":0.011026844254055824},{"m":"blocks","N":2048,"P":2,"pl":"heat-2x2","net":"home-wifi-nov","t":0.072030293,"pr":0.057815308897541454,"sp":1.2175989621477732,"sh":3.5502118532268083},{"m":"blocks","N":2048,"P":3,"pl":"heat-2x2+heat-1x1","net":"hotspot-28nov","t":0.331912668,"pr":0.2961646182510042,"sp":0.2642382122034583,"sh":88.02023221774101},{"m":"blocks","N":2048,"P":4,"pl":"heat-2x2+heat-1x2","net":"hotspot-28nov","t":0.42142143,"pr":0.1930801494099093,"sp":0.20811473683243872,"sh":89.86025058099206},{"m":"blocks","N":2048,"P":5,"pl":"heat-2x2+heat-1x2+heat-3x1","net":"hotspot-28nov","t":0.621816825,"pr":0.32183293418153175,"sp":0.14104476828847465,"sh":95.83549496268455},{"m":"blocks","N":2048,"P":6,"pl":"heat-2x2+heat-1x2+heat-3x2","net":"hotspot-28nov","t":0.657173737,"pr":0.2083913381511424,"sp":0.13345635265397102,"sh":95.30452571316239},{"m":"strips","N":8192,"P":1,"pl":"heat-2x1","net":"home-wifi-nov","t":2.537271233,"pr":2.022988059,"sp":1.0,"sh":0.00035605180409027247},{"m":"strips","N":8192,"P":2,"pl":"heat-2x2","net":"home-wifi-nov","t":1.417479601,"pr":1.0121090127725831,"sp":1.7899878285444193,"sh":4.256983811687899},{"m":"strips","N":8192,"P":3,"pl":"heat-2x2+heat-1x1","net":"hotspot-28nov","t":1.673995399,"pr":1.4953529536136767,"sp":1.5156978534801813,"sh":70.20217682211205},{"m":"strips","N":8192,"P":4,"pl":"heat-2x2+heat-1x2","net":"hotspot-28nov","t":1.896144608,"pr":1.326914685241317,"sp":1.3381211655983571,"sh":74.84369425266956},{"m":"strips","N":8192,"P":5,"pl":"heat-2x2+heat-1x2+heat-3x1","net":"hotspot-28nov","t":2.192371079,"pr":1.2256541426714231,"sp":1.157318328682441,"sh":85.66969874726556},{"m":"strips","N":8192,"P":6,"pl":"heat-2x2+heat-1x2+heat-3x2","net":"hotspot-28nov","t":1.792312741,"pr":1.1582294399358597,"sp":1.415640906276412,"sh":85.47521060109453},{"m":"blocks","N":8192,"P":1,"pl":"heat-2x1","net":"home-wifi-nov","t":1.761028445,"pr":2.022988059,"sp":1.0,"sh":0.0006641226550315458},{"m":"blocks","N":8192,"P":2,"pl":"heat-2x2","net":"home-wifi-nov","t":1.304911457,"pr":1.0121089356128599,"sp":1.349538649195874,"sh":3.0688098250025555},{"m":"blocks","N":8192,"P":3,"pl":"heat-2x2+heat-1x1","net":"hotspot-28nov","t":1.429466521,"pr":1.4951696546276505,"sp":1.2319480163607135,"sh":64.4229239453071},{"m":"blocks","N":8192,"P":4,"pl":"heat-2x2+heat-1x2","net":"hotspot-28nov","t":1.482841268,"pr":0.9518218972502078,"sp":1.1876041508982336,"sh":63.79139523651293},{"m":"blocks","N":8192,"P":5,"pl":"heat-2x2+heat-1x2+heat-3x1","net":"hotspot-28nov","t":2.098744324,"pr":1.2254708436853967,"sp":0.8390866981089212,"sh":86.00788509268763},{"m":"blocks","N":8192,"P":6,"pl":"heat-2x2+heat-1x2+heat-3x2","net":"hotspot-28nov","t":1.703671684,"pr":0.7831869000018189,"sp":1.0336665576699227,"sh":78.56053637386157}],"C":[{"m":"strips","N":256,"p2":0.0008729288911426332,"p4":0.14391925759806276,"p6":0.11085741276116098},{"m":"strips","N":512,"p2":0.002951009907353571,"p4":0.1520000793008679,"p6":0.13913261909249103},{"m":"strips","N":1024,"p2":0.014931689669961178,"p4":0.172073981571571,"p6":0.19670681498242948},{"m":"strips","N":2048,"p2":0.05781538605726464,"p4":0.2216829545440213,"p6":0.3192395225730705},{"m":"strips","N":4096,"p2":0.23676462764313128,"p4":0.3674918248945518,"p6":0.5798452083526923},{"m":"strips","N":8192,"p2":1.0121090127725831,"p4":0.8678325165744718,"p6":1.1582294399358597},{"m":"strips","N":16384,"p2":4.047524619983731,"p4":2.6108773184104344,"p6":2.9209689273463892},{"m":"strips","N":32768,"p2":16.18880196346131,"p4":9.13218998661,"p6":8.46894197714902},{"m":"blocks","N":256,"p2":0.0008728517314194465,"p4":0.14055006810700824,"p6":0.09720037251542757},{"m":"blocks","N":512,"p2":0.0029509327476303845,"p4":0.14511381656648142,"p6":0.11158921059992077},{"m":"blocks","N":1024,"p2":0.01493161251023799,"p4":0.1581553723092769,"p6":0.14140250291068465},{"m":"blocks","N":2048,"p2":0.057815308897541454,"p4":0.19369752623221498,"p6":0.2083913381511424},{"m":"blocks","N":4096,"p2":0.2367645504834081,"p4":0.31137383314051337,"p6":0.35796095037281433},{"m":"blocks","N":8192,"p2":1.0121089356128599,"p4":0.7554526645394306,"p6":0.7831869000018189},{"m":"blocks","N":16384,"p2":4.047524542824007,"p4":2.3859697305880747,"p6":2.1703060643730323},{"m":"blocks","N":32768,"p2":16.188801886301583,"p4":8.682226927213001,"p6":6.968520527464267}],"U":[{"m":"strips","N":512,"P":2,"a":0.002951009907353571,"b":0.002951009907353571},{"m":"strips","N":512,"P":4,"a":0.11861572413500575,"b":0.048414094135005734},{"m":"strips","N":512,"P":6,"a":0.13913261909249103,"b":0.05634492909249104},{"m":"strips","N":2048,"P":2,"a":0.05781538605726464,"b":0.05781538605726464},{"m":"strips","N":2048,"P":4,"a":0.28679190414470057,"b":0.21659027414470056},{"m":"strips","N":2048,"P":6,"a":0.3192395225730705,"b":0.23645183257307048},{"m":"strips","N":8192,"P":2,"a":1.0121090127725831,"b":1.0121090127725831},{"m":"strips","N":8192,"P":4,"a":1.326914685241317,"b":1.2567130552413168},{"m":"strips","N":8192,"P":6,"a":1.1582294399358597,"b":1.0880278099358598},{"m":"blocks","N":512,"P":2,"a":0.0029509327476303845,"b":0.0029509327476303845},{"m":"blocks","N":512,"P":4,"a":0.09524978736090499,"b":0.025048157360904967},{"m":"blocks","N":512,"P":6,"a":0.11158921059992077,"b":0.028801520599920763},{"m":"blocks","N":2048,"P":2,"a":0.057815308897541454,"b":0.057815308897541454},{"m":"blocks","N":2048,"P":4,"a":0.1930801494099093,"b":0.12287851940990932},{"m":"blocks","N":2048,"P":6,"a":0.2083913381511424,"b":0.12560364815114242},{"m":"blocks","N":8192,"P":2,"a":1.0121089356128599,"b":1.0121089356128599},{"m":"blocks","N":8192,"P":4,"a":0.9518218972502078,"b":0.8816202672502078},{"m":"blocks","N":8192,"P":6,"a":0.7831869000018189,"b":0.712985270001819}]};
+const NET={"hotspot-28nov":"Phone hotspot (28 Nov)","home-wifi-nov":"Home Wi-Fi (Nov)","cafe-relay-28nov":"Café, DERP relay (28 Nov)"};
+const PRI=["hotspot-28nov","home-wifi-nov","cafe-relay-28nov"];
+const st={N:2048,P:6,m:"blocks",map:"slot"};
+const $=id=>document.getElementById(id);
+const f=(x,d=3)=>x<0.01?x.toFixed(4):x<1?x.toFixed(d):x.toFixed(2);
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+function seg(id,key,opts){
+  $(id).innerHTML=opts.map(o=>`<button type="button" data-v="${o[0]}" aria-pressed="${String(st[key])===String(o[0])}">${o[1]}</button>`).join('');
+  $(id).onclick=e=>{const b=e.target.closest('button');if(!b)return;const v=b.dataset.v;st[key]=isNaN(+v)?v:+v;render();};
+}
+function vmOf(r,P,map){
+  const hosts=["heat-2","heat-1","heat-3"];
+  if(map==="node")return hosts[r%3];
+  return hosts[Math.floor(r/2)];
+}
+function dims(P){return {1:[1,1],2:[2,1],3:[3,1],4:[2,2],5:[5,1],6:[3,2]}[P];}
+function cuts(n,k){const b=Math.floor(n/k),e=n%k,c=[0];for(let i=0;i<k;i++)c.push(c[i]+b+(i<e?1:0));return c;}
+function pick(){
+  const rows=D.S.filter(r=>r.m===st.m&&r.N===st.N&&r.P===st.P&&(st.P===1||r.map===st.map));
+  const ss=D.SS.find(r=>r.m===st.m&&r.N===st.N&&r.P===st.P);
+  rows.sort((a,b)=>{const sa=ss&&a.pl===ss.pl&&a.net===ss.net?-1:0,sb=ss&&b.pl===ss.pl&&b.net===ss.net?-1:0;return sa-sb||PRI.indexOf(a.net)-PRI.indexOf(b.net);});
+  return rows;
+}
+function readout(){
+  const rows=pick(),r=rows[0];
+  $("rTitle").textContent=`${st.m}, N = ${st.N}, P = ${st.P}${st.P>1?", "+st.map+" placement":""}`;
+  if(!r){
+    $("rT").textContent="—";$("rSplit").innerHTML="";
+    $("rDl").innerHTML="";
+    $("rNote").textContent=`Not measured with ${st.map} placement. Try ${st.map==="slot"?"node":"slot"} placement, or another N.`;
+    return;
+  }
+  $("rT").textContent=f(r.t);
+  const tot=r.tc+r.tm,pc=tot>0?r.tc/tot*100:100;
+  $("rSplit").innerHTML=`<i style="width:${pc}%;background:var(--comp)"></i><i style="width:${100-pc}%;background:var(--comm)"></i>`;
+  const one=D.SS.find(x=>x.m===st.m&&x.N===st.N&&x.P===1);
+  const sp=one?one.t/r.t:null;
+  const vms=r.pl.replace(/x(\d)/g," ×$1").split("+").join(", ");
+  $("rDl").innerHTML=[
+    ["Compute",f(r.tc)+" s"],["Communication",f(r.tm)+" s ("+r.sh.toFixed(0)+"%)"],
+    ["Speed-up vs 1 process",sp?sp.toFixed(2)+"×":"—"],
+    ["Model prediction",r.pr!=null?f(r.pr)+" s":"—"],
+    ["Processes on",vms],["Network",(NET[r.net]||r.net)+", "+r.n+" run"+(r.n>1?"s":"")]
+  ].map(x=>`<dt>${x[0]}</dt><dd>${x[1]}</dd>`).join('');
+  const others=rows.length-1;
+  $("rNote").textContent=(sp!=null&&sp<1?"Slower than one process: the network costs more than the work it splits. ":sp!=null&&st.P>1?"Faster than one process. ":"")+(others>0?`${others} other measurement${others>1?"s":""} for this setting in the table below.`:"");
+}
+/* heat preview: Case 1, T=0.05, 64 grid, computed once */
+const G=64,heat=(()=>{let u=new Float64Array((G+1)*(G+1)),v=new Float64Array(u.length);const I=(i,j)=>j*(G+1)+i;
+  for(let j=0;j<=G;j++)for(let i=0;i<=G;i++)if(i===0||j===0||i===G||j===G)u[I(i,j)]=v[I(i,j)]=1;
+  const r=0.2,dt=r/(G*G),n=Math.round(0.05/dt);
+  for(let s=0;s<n;s++){for(let j=1;j<G;j++)for(let i=1;i<G;i++){const k=I(i,j);v[k]=u[k]+r*(u[k+1]+u[k-1]+u[k+G+1]+u[k-G-1]-4*u[k]);}const t=u;u=v;v=t;}
+  return u;})();
+function drawHeat(){
+  const c=$("heat"),x=c.getContext("2d"),im=x.createImageData(G,G);
+  const stops=[[0,[16,34,58]],[0.4,[37,125,224]],[0.75,[150,205,240]],[1,[240,248,255]]];
+  for(let j=0;j<G;j++)for(let i=0;i<G;i++){const val=heat[(G-j)*(G+1)+i];let k=1;while(k<stops.length-1&&val>stops[k][0])k++;const a=stops[k-1],b=stops[k],t=(val-a[0])/(b[0]-a[0]);const p=(j*G+i)*4;for(let q=0;q<3;q++)im.data[p+q]=Math.round(a[1][q]+(b[1][q]-a[1][q])*Math.max(0,Math.min(1,t)));im.data[p+3]=255;}
+  x.putImageData(im,0,0);c.style.imageRendering="auto";
+}
+function drawParts(){
+  const s=$("parts"),W=s.clientWidth||400,P=st.P,N=st.N;
+  const [py,px]=st.m==="strips"?[P,1]:dims(P);
+  const ry=cuts(N-1,py).map(v=>(v+0.5)/N),rx=cuts(N-1,px).map(v=>(v+0.5)/N);
+  ry[0]=0;ry[ry.length-1]=1;rx[0]=0;rx[rx.length-1]=1;
+  const owner=(a,b)=>a*px+b,map=P===1?"slot":st.map;
+  let o="",lab="";
+  for(let a=0;a<py;a++)for(let b=0;b<px;b++){
+    const r=owner(a,b),x0=rx[b]*W,x1=rx[b+1]*W,y0=W-ry[a+1]*W,y1=W-ry[a]*W;
+    lab+=`<text x="${(x0+x1)/2}" y="${(y0+y1)/2}" text-anchor="middle" font-size="${Math.max(12,Math.min(16,W/26))}" fill="#fff" stroke="#10223a" stroke-width="3" paint-order="stroke" font-weight="600">rank ${r}<tspan x="${(x0+x1)/2}" dy="1.25em" font-weight="400">${vmOf(r,P,map)}</tspan></text>`;
+    if(a+1<py){const r2=owner(a+1,b),net=vmOf(r,P,map)!==vmOf(r2,P,map);o+=`<line x1="${x0}" x2="${x1}" y1="${y0}" y2="${y0}" stroke="${net?css('--comm'):'#10223a'}" stroke-width="${net?4:1.5}" ${net?'':'stroke-dasharray="6 4"'}/>`;}
+    if(b+1<px){const r2=owner(a,b+1),net=vmOf(r,P,map)!==vmOf(r2,P,map);o+=`<line x1="${x1}" x2="${x1}" y1="${y0}" y2="${y1}" stroke="${net?css('--comm'):'#10223a'}" stroke-width="${net?4:1.5}" ${net?'':'stroke-dasharray="6 4"'}/>`;}
+  }
+  s.setAttribute("viewBox",`0 0 ${W} ${W}`);
+  s.innerHTML=o+lab;
+}
+function logS(a,b,A,B){const la=Math.log10(a),lb=Math.log10(b);return v=>A+(Math.log10(v)-la)/(lb-la)*(B-A);}
+function ticks(a,b){const t=[];for(let e=Math.floor(Math.log10(a));e<=Math.ceil(Math.log10(b));e++)for(const m of [1,2,5]){const v=m*10**e;if(v>=a*0.999&&v<=b*1.001)t.push(v);}return t;}
+function chart1(){
+  const s=$("s1"),W=s.clientWidth,H=s.clientHeight,m={l:52,r:70,t:14,b:38};
+  const rows=D.SS.filter(r=>r.N===st.N);
+  const vals=rows.flatMap(r=>[r.t,r.pr]);const lo=Math.min(...vals)*0.7,hi=Math.max(...vals)*1.4;
+  const X=p=>m.l+(p-1)/5*(W-m.l-m.r),Y=logS(lo,hi,H-m.b,m.t);
+  let g=`<rect x="${X(st.P)-14}" y="${m.t}" width="28" height="${H-m.t-m.b}" fill="var(--panel)"/>`;
+  for(const t of ticks(lo,hi))g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--line)"/><text x="${m.l-8}" y="${Y(t)+4}" text-anchor="end" font-size="12" fill="var(--ink2)">${t<0.01?t.toFixed(3):t<1?t.toFixed(2):t}</text>`;
+  for(let p=1;p<=6;p++)g+=`<text x="${X(p)}" y="${H-m.b+20}" text-anchor="middle" font-size="12" fill="var(--ink2)">${p}</text>`;
+  g+=`<text x="${(m.l+W-m.r)/2}" y="${H-4}" text-anchor="middle" font-size="12" fill="var(--ink2)">processes P (P ≥ 3 crosses VMs)</text>`;
+  const pts=[];
+  for(const [meth,col] of [["strips","--s1"],["blocks","--s2"]]){
+    const r=rows.filter(x=>x.m===meth).sort((a,b)=>a.P-b.P);if(!r.length)continue;
+    g+=`<path d="${r.map((x,i)=>(i?"L":"M")+X(x.P)+","+Y(x.pr)).join("")}" fill="none" stroke="var(${col})" stroke-width="2" stroke-dasharray="5 4" opacity=".75"/>`;
+    g+=`<path d="${r.map((x,i)=>(i?"L":"M")+X(x.P)+","+Y(x.t)).join("")}" fill="none" stroke="var(${col})" stroke-width="2"/>`;
+    for(const x of r){const sel=x.P===st.P&&meth===st.m;g+=`<circle cx="${X(x.P)}" cy="${Y(x.t)}" r="${sel?7:4.5}" fill="var(${col})" stroke="var(--bg)" stroke-width="2"/>`;pts.push({x:X(x.P),y:Y(x.t),txt:`${meth} P=${x.P}: ${f(x.t)} s (model ${f(x.pr)} s)`});}
+    const last=r[r.length-1];g+=`<text x="${X(last.P)+10}" y="${Y(last.t)+4}" font-size="13" fill="var(--ink)">${meth}</text>`;
+  }
+  s.innerHTML=g;hover(s,$("t1"),pts);
+  $("c1t").textContent=`Time vs processes at N = ${st.N}`;
+}
+function chart2(){
+  const s=$("s2"),W=s.clientWidth,H=s.clientHeight,m={l:52,r:112,t:14,b:38};
+  const rows=D.C.filter(r=>r.m===st.m).sort((a,b)=>a.N-b.N);
+  const vals=rows.flatMap(r=>[r.p2,r.p4,r.p6]);const lo=Math.min(...vals)*0.7,hi=Math.max(...vals)*1.4;
+  const X=logS(256,32768,m.l,W-m.r),Y=logS(lo,hi,H-m.b,m.t);
+  let g="";const labs=[];
+  for(const t of ticks(lo,hi))g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--line)"/><text x="${m.l-8}" y="${Y(t)+4}" text-anchor="end" font-size="12" fill="var(--ink2)">${t<0.01?t.toFixed(3):t<1?t.toFixed(2):t}</text>`;
+  for(const n of rows.map(r=>r.N))if(W>520||[256,2048,8192,32768].includes(n))g+=`<text x="${X(n)}" y="${H-m.b+20}" text-anchor="middle" font-size="12" fill="var(--ink2)">${n>=1024?(n/1024)+"k":n}</text>`;
+  g+=`<text x="${(m.l+W-m.r)/2}" y="${H-4}" text-anchor="middle" font-size="12" fill="var(--ink2)">grid size N</text>`;
+  g+=`<line x1="${X(st.N)}" x2="${X(st.N)}" y1="${m.t}" y2="${H-m.b}" stroke="var(--ink2)" stroke-dasharray="2 3"/>`;
+  const pts=[];
+  for(const [k,col,name] of [["p2","--c1","P=2, 1 VM"],["p4","--c2","P=4, 2 VMs"],["p6","--c3","P=6, 3 VMs"]]){
+    g+=`<path d="${rows.map((r,i)=>(i?"L":"M")+X(r.N)+","+Y(r[k])).join("")}" fill="none" stroke="var(${col})" stroke-width="2"/>`;
+    for(const r of rows){g+=`<circle cx="${X(r.N)}" cy="${Y(r[k])}" r="3.5" fill="var(${col})"/>`;pts.push({x:X(r.N),y:Y(r[k]),txt:`${name}, N=${r.N}: ${f(r[k])} s`});}
+    const l=rows[rows.length-1];labs.push({x:X(l.N)+8,y:Y(l[k])+4,t:name});
+  }
+  labs.sort((a,b)=>a.y-b.y);for(let i=1;i<labs.length;i++)if(labs[i].y-labs[i-1].y<15)labs[i].y=labs[i-1].y+15;
+  for(const L of labs)g+=`<text x="${L.x}" y="${L.y}" font-size="12" fill="var(--ink)">${L.t}</text>`;
+  s.innerHTML=g;hover(s,$("t2"),pts);
+  $("c2t").textContent=`Where distribution starts to pay (${st.m})`;
+}
+function hover(s,tip,pts){
+  s.onpointermove=e=>{const b=s.getBoundingClientRect(),x=e.clientX-b.left,y=e.clientY-b.top;let best=null,d=1e9;for(const p of pts){const q=(p.x-x)**2+(p.y-y)**2;if(q<d){d=q;best=p;}}
+    if(best&&d<900){tip.textContent=best.txt;tip.style.left=best.x+"px";tip.style.top=best.y+"px";tip.style.opacity=1;}else tip.style.opacity=0;};
+  s.onpointerleave=()=>{tip.style.opacity=0;};
+}
+function table(){
+  const rows=D.S.filter(r=>r.N===st.N).sort((a,b)=>a.m.localeCompare(b.m)||a.P-b.P||a.map.localeCompare(b.map));
+  const p=pick()[0];
+  $("tbl").tBodies[0].innerHTML=rows.map(r=>`<tr class="${r===p?"sel":""}"><td>${r.m}</td><td class="n">${r.P}</td><td>${r.map}</td><td>${r.pl}</td><td>${NET[r.net]||r.net}</td><td class="n">${r.n}</td><td class="n">${f(r.t)}</td><td class="n">${r.sh.toFixed(0)}</td><td class="n">${r.pr!=null?f(r.pr):"—"}</td></tr>`).join('');
+}
+function render(){
+  seg("cN","N",[[512,"512"],[2048,"2048"],[8192,"8192"]]);
+  seg("cP","P",[1,2,3,4,5,6].map(p=>[p,String(p)]));
+  seg("cM","m",[["strips","Strips"],["blocks","Blocks"]]);
+  seg("cL","map",[["slot","Fill each VM (slot)"],["node","Round-robin (node)"]]);
+  readout();drawParts();chart1();chart2();table();
+}
+drawHeat();render();
+const ro=new ResizeObserver(()=>{drawParts();chart1();chart2();});
+ro.observe($("f1"));ro.observe($("f2"));ro.observe($("parts"));
+}
+</script>
+</body>
+</html>
